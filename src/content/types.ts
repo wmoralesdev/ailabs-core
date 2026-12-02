@@ -507,6 +507,75 @@ export type BrandContent = {
   }
 }
 
+/**
+ * Community recap (`/recap`): signed-in stories built from the offline Luma
+ * + credits snapshot. The numbers come from `src/server/recap.ts`; braces
+ * mark the values each line receives.
+ */
+export type RecapContent = {
+  metaTitle: string
+  metaDescription: string
+  signedOutTitle: string
+  signedOutLead: string
+  signInCta: string
+  signedOutHint: string
+  notFoundTitle: string
+  notFoundBody: string
+  loading: string
+  /** {name}; falls back to `introHelloAnon` without a name. */
+  introHello: string
+  introHelloAnon: string
+  introTitle: string
+  introHint: string
+  /** First beat, a question shown alone before the number. */
+  metTease: string
+  metBefore: string
+  metAfter: string
+  metNote: string
+  eventsBefore: string
+  /** Singular and plural after the number. */
+  eventsAfterOne: string
+  eventsAfter: string
+  /** {month} of the first event. */
+  eventsNote: string
+  placeTease: string
+  /** Share of community events this person attended. {pct} */
+  participationTitle: string
+  /** {n} {total} */
+  participationNote: string
+  /** Shown instead of `participationTitle` when the share is small. {total} */
+  belongTitle: string
+  belongNote: string
+  biggestBefore: string
+  /** {n} */
+  biggestAfter: string
+  /** {month} */
+  firstTitle: string
+  /** {event} */
+  firstNote: string
+  /** {month} {n} */
+  busiestNote: string
+  creditsBefore: string
+  creditsAfterOne: string
+  creditsAfter: string
+  creditsNote: string
+  shareTitle: string
+  shareEvents: string
+  sharePeople: string
+  /** Label under the share of community events this person attended. */
+  shareParticipation: string
+  shareCredits: string
+  shareHint: string
+  eventsCta: string
+  replayCta: string
+  /** Story controls. {current} {total} */
+  storyOf: string
+  next: string
+  previous: string
+  pause: string
+  play: string
+}
+
 export type SiteContent = {
   locale: Locale
   meta: PageMeta
@@ -519,4 +588,5 @@ export type SiteContent = {
   events: EventsIndexContent
   community: CommunityContent
   brand: BrandContent
+  recap: RecapContent
 }

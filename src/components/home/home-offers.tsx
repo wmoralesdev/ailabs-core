@@ -40,7 +40,10 @@ function HomeOffers({ offers, locale }: HomeOffersProps) {
     >
       <div className={homeShellClassName}>
         <div className="flex max-w-3xl flex-col items-start gap-5">
-          <p data-reveal className="text-small font-semibold text-muted-foreground">
+          <p
+            data-reveal
+            className="text-small font-semibold text-muted-foreground"
+          >
             {offers.label}
           </p>
           <h2

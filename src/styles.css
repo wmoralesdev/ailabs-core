@@ -642,3 +642,17 @@
     transform: none !important;
   }
 }
+
+/* Community recap (/recap). GSAP owns the stories' motion; CSS only
+   pulses the loading line. */
+@keyframes recap-pending {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recap-pending {
+    animation: recap-pending 1.6s ease-in-out infinite;
+  }
+}

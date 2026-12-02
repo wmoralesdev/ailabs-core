@@ -74,7 +74,7 @@ export function HomeBooking({
                 href={WHATSAPP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="pointer-events-auto link-underline text-body text-snow/85 hover:text-snow"
+                className="link-underline pointer-events-auto text-body text-snow/85 hover:text-snow"
               >
                 {booking.whatsappCta}
               </a>
