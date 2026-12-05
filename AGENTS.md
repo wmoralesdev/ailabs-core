@@ -170,21 +170,56 @@ attendee emails, or any metric the owner has not confirmed.
 - Retired routes 301 in `src/lib/search-aliases.ts`: `/aperture*`, `/me`, `/u/*`, `/campus-leader` and the old event microsites
   go to `/events`; `/redeem`, `/sign-in`, `/sign-up` go to `/`. Do not
   rebuild them.
-- The site persists nothing: no database, no auth, no payments, no
-  analytics. Keep it that way unless the owner decides otherwise.
+- `/recap` is the community Wrapped-style recap (`/en/recap` in English),
+  the single authenticated page, hidden behind the `VITE_RECAP_ENABLED`
+  build flag (`src/lib/recap-flag.ts`): unless it is "true" both routes
+  404. Clerk signs the member in with the email they used on Luma;
+  `src/server/recap.ts` looks it up in the `recap_*` tables in Neon
+  (`DATABASE_URL`) and returns only that person's figures. Both routes
+  render chromeless inside `SiteLayout`, stay `noindex`, and are 9:16 (full
+  screen on phones, a centred frame on desktop).
+  - `/recap` (Spanish) is "Tu recorrido", an infinite-zoom story drawn on a
+    2D canvas: `public/recap-viaje/deck.html`, framed by
+    `src/components/recap/recap-journey.tsx`. The frame shows the sign-in
+    screens and asks the page to sign in; the page fetches the journey
+    (`getMyJourney`) and hands it to a second frame through
+    `window.__recapData`. Stops without data for that person are skipped.
+    It ends in a summary and a video the person can share. Credit dollars
+    use rough per-pool rates in `POOL_USD` that the owner must confirm.
+  - `/en/recap` still runs the earlier story deck
+    (`src/components/recap/recap-experience.tsx`) until it is ported.
+
+  Other people are only ever counted, never named. The repo is public, so
+  community emails never enter git or the bundle. Guest lists come from two
+  Luma accounts: the browser scrape (`.recap/luma.json`) and a CSV export
+  converted by `scripts/luma-csv.mts` (`.recap/luma-walter.json`). Re-run
+  them and the Neon dump (`scripts/dump-neon.mts`), then `pnpm recap:build`
+  writes the gitignored `.recap/recap.json` and `pnpm recap:load` replaces
+  the `recap_*` tables with it. In-person events with only a count
+  (`COUNT_ONLY_EVENTS`) add to community totals, never to a person's
+  recap; virtual ambassador AMAs stay out. Without
+  `VITE_CLERK_PUBLISHABLE_KEY` + `CLERK_SECRET_KEY` the middleware stays off
+  and `/recap` shows a neutral notice (in `vite dev` it plays the sign-in
+  with the most active member's figures); the rest of the site never needs
+  env vars.
+- The site persists nothing else: no payments, no analytics. Neon is read
+  only by `/recap`, which writes nothing. Keep it that
+  way unless the owner decides otherwise.
 
 ## Stack
 
 - React 19 and strict TypeScript, TanStack Start and TanStack Router on
   Vite, Tailwind CSS v4 with shadcn/Base UI primitives, Vitest and Testing
-  Library, pnpm. The build needs no environment variables.
+  Library, pnpm. The build needs no environment variables; `/recap` needs
+  `VITE_RECAP_ENABLED=true`, the two Clerk keys and `DATABASE_URL`.
 
 Performance invariants for public pages (guarded by
 `src/lib/performance-guards.test.ts`):
 
 - The root `beforeLoad` resolves the locale from the pathname with
   `createIsomorphicFn`, so client navigation never waits on a server
-  function. No auth, database or payment client ships at all.
+  function. Clerk and the Neon driver stay scoped to `/recap`: `ClerkProvider` wraps only the
+  recap routes, never `__root__`, so public pages ship no auth client.
 - No WebGL: live halftone is 2D canvas (`HalftoneCanvas`, `HalftoneLens`,
   `PrintCell`) that only draws on screen, while ink or the hero's story
   moves; marks and
@@ -207,6 +242,9 @@ Performance invariants for public pages (guarded by
 - `src/components/halftone` — `HalftoneCanvas`, `HalftoneLens`,
   `HalftoneIcon`, `HalftoneLogo` and the GSAP `Reveal`
 - `src/components/ui` — shared shadcn/Base UI primitives; reuse before adding
+- `src/components/recap` — the `/recap` frame (`recap-journey.tsx`) and the
+  `/en/recap` deck; `public/recap-viaje` — the zoom story itself
+- `src/server` — server functions; `recap.ts` reads the `recap_*` tables
 - `src/content` — localized content, the contract, event photo lists and
   `booking.ts`
 - `src/lib` — SEO helpers, search aliases, service page ids, logo dots

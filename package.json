@@ -15,15 +15,20 @@
     "typecheck": "tsc --noEmit",
     "halftone:logos": "node scripts/logo-dots.mjs",
     "brand:kit": "tsx scripts/brand-kit.ts",
-    "copy:check": "tsx scripts/copy-length.ts"
+    "copy:check": "tsx scripts/copy-length.ts",
+    "recap:build": "tsx scripts/recap-build.mts",
+    "recap:load": "tsx --env-file=.env scripts/recap-load.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
+    "@clerk/tanstack-react-start": "^1.7.21",
+    "@clerk/ui": "^1.45.0",
     "@fontsource-variable/dm-sans": "^5.2.8",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@gsap/react": "^2.1.2",
     "@hugeicons/core-free-icons": "^4.2.2",
     "@hugeicons/react": "^1.1.9",
+    "@neondatabase/serverless": "^1.2.2",
     "@shadcn/react": "^0.3.0",
     "@tailwindcss/vite": "^4",
     "@tanstack/react-devtools": "0.10.9",

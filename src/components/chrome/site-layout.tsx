@@ -1,4 +1,4 @@
-import { Link, Outlet } from "@tanstack/react-router"
+import { Link, Outlet, useRouterState } from "@tanstack/react-router"
 
 import { SiteFooter } from "@/components/chrome/site-footer"
 import { SiteHeader } from "@/components/chrome/site-header"
@@ -14,6 +14,18 @@ const mainClassName = "relative z-10 flex flex-1 flex-col bg-background"
 
 function SiteLayout() {
   const { locale, content } = useLocaleContext()
+  // /recap is an immersive deck: no header or footer chrome.
+  const chromeless = useRouterState({
+    select: (state) => state.location.pathname.endsWith("/recap"),
+  })
+
+  if (chromeless) {
+    return (
+      <main id="main" tabIndex={-1} className={mainClassName}>
+        <Outlet />
+      </main>
+    )
+  }
 
   return (
     <div className={chromeShellClassName}>

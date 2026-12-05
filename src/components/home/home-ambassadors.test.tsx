@@ -27,7 +27,9 @@ describe("HomeAmbassadors", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent)
     ).toEqual(["Claude"])
-    expect(within(section).getByText(es.home.ambassadors.stat.value)).toBeTruthy()
+    expect(
+      within(section).getByText(es.home.ambassadors.stat.value)
+    ).toBeTruthy()
     expect(within(section).getByText(es.home.ambassadors.body)).toBeTruthy()
   })
 

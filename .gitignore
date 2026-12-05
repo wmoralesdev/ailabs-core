@@ -33,3 +33,6 @@ docs/internal/*.local.md
 # Design-system sync output (local tooling)
 .ds-sync/
 ds-bundle/
+
+# Recap snapshot: community emails, lives in Neon, never in git
+.recap/

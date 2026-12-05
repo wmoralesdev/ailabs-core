@@ -7,10 +7,7 @@ type HomeAmbassadorsProps = { ambassadors: HomeAmbassadorsContent }
 
 function Mark({ logo }: { logo: HomeTrustLogo }) {
   return (
-    <li
-      data-icon-hover
-      className="group flex flex-col items-start gap-2.5"
-    >
+    <li data-icon-hover className="group flex flex-col items-start gap-2.5">
       <HalftoneLogo
         name={logo.id satisfies LogoName}
         className="size-11 text-foreground transition-colors duration-300 group-hover:text-purple-ink md:size-12"

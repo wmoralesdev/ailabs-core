@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tu recorrido en Ai Labs</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root { --night: #0f0d17; --purple: #614afc; --soft: #8f7dfd; --snow: #f5f4f8; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--night); color: var(--snow); overflow: hidden; font-family: "DM Sans", system-ui, sans-serif; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; transition: opacity .25s; }
+  .veil { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(rgb(15 13 23 / .6), transparent 16%, transparent 46%, rgb(15 13 23 / .84) 72%, rgb(15 13 23 / .95)); transition: opacity .45s; }
+  [data-look~=open] .veil { opacity: .3; } [data-look~=plain] .veil, body.moving .veil { opacity: 0; }
+  nav { position: fixed; top: 14px; left: 24px; right: 24px; display: flex; gap: 5px; pointer-events: none; } nav span { flex: 1; height: 3px; border-radius: 3px; background: rgb(245 244 248 / .35); overflow: hidden; } nav i { display: block; height: 100%; width: 0; background: var(--snow); }
+  header { position: fixed; top: 30px; left: 24px; right: 20px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; } header img { height: 26px; filter: brightness(0) invert(1) drop-shadow(0 0 6px rgb(15 13 23 / .5)); }
+  .sound { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgb(245 244 248 / .45); background: rgb(15 13 23 / .7); color: var(--snow); pointer-events: auto; }
+  .copy { position: fixed; left: 24px; right: 24px; bottom: 40px; pointer-events: none; transition: opacity .25s; }
+  .moving .copy { opacity: 0; } .moving .copy * { pointer-events: none !important; }
+  .copy > * { animation: in .55s cubic-bezier(.16,1,.3,1) both; } .copy > :nth-child(2) { animation-delay: .08s } .copy > :nth-child(3) { animation-delay: .16s } .copy > :nth-child(4) { animation-delay: .24s }
+  @keyframes in { from { opacity: 0; transform: translateY(20px); } }
+  .eyebrow { font-size: 17px; } .big { font: 600 clamp(36px, 10.6vw, 50px)/1 "Plus Jakarta Sans"; letter-spacing: -.045em; text-wrap: balance; margin-top: 8px; } .mid { font-size: clamp(30px, 8.6vw, 40px); line-height: 1.04; }
+  .note { font-size: 17px; line-height: 1.45; margin-top: 12px; text-wrap: pretty; } .credit { font-size: 14px; margin-top: 10px; color: rgb(245 244 248 / .78); }
+  [data-look~=open] .copy { top: 96px; bottom: auto; }
+  button { font-family: inherit; cursor: pointer; } button:focus-visible, a:focus-visible { outline: 3px solid var(--snow); outline-offset: 3px; }
+  .btn { background: var(--purple); color: white; border: 0; border-radius: 999px; padding: 16px 22px; font: 600 17px "DM Sans"; } .link { color: var(--snow); font: 600 16px "DM Sans"; text-decoration: underline; text-underline-offset: 4px; background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .actions { margin-top: 20px; pointer-events: auto; display: flex; flex-wrap: wrap; gap: 4px 24px; } .actions .btn { width: 100%; }
+  [hidden] { display: none !important; }
+  dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; height: calc(100dvh - 24px); max-height: none; margin: 0 auto; border: 0; border-radius: 28px 28px 0 0; background: #1a1726; color: var(--snow); padding: 18px 20px 24px; }
+  dialog[open] { display: flex; flex-direction: column; gap: 14px; animation: in .4s cubic-bezier(.16,1,.3,1); } dialog::backdrop { background: rgb(7 6 12 / .7); }
+  dialog .top { display: flex; justify-content: space-between; align-items: center; } dialog h2 { font: 600 22px "Plus Jakarta Sans"; letter-spacing: -.03em; }
+  dialog .x { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+  dialog .piece { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; }
+  dialog .piece img, dialog .piece video { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; height: 100%; aspect-ratio: 9 / 16; border-radius: 18px; background: var(--night); }
+  #shareWait { position: absolute; z-index: 1; bottom: 14px; width: min(240px, 70%); padding: 12px 16px; border-radius: 16px; background: rgb(15 13 23 / .92); font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+  #shareWait progress { width: 100%; height: 6px; margin-top: 8px; accent-color: var(--soft); }
+  #shareNote { font-size: 15px; text-align: center; } #shareNote:empty { display: none; }
+  dialog .do { display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: center; } dialog .do .btn { text-decoration: none; } dialog .do .link { padding: 8px; }
+  .btn.quiet { background: none; box-shadow: inset 0 0 0 1.5px rgb(245 244 248 / .5); color: var(--snow); } a:focus-visible { outline: 3px solid var(--snow); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
+  .btn { background: var(--purple); color: white; border: 0; border-radius: 999px; padding: 14px 22px; font: 600 15px "DM Sans"; cursor: pointer; }
+  .sound .yes, .sound.on .no { display: none; } .sound.on .yes { display: inline; }
+  @media (prefers-reduced-motion: reduce) { .copy > * { animation: none; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #ink { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* Printed in dots on #ink: the real text stays here, see-through, for layout and screen readers. */
+  .copy > .ink { animation: none; color: transparent; font-weight: 800; letter-spacing: -.012em; } .copy > .ink::selection { background: none; }
+  .copy > .ink.big { font-size: clamp(40px, 11.6vw, 54px); line-height: 1.06; } .copy > .ink.mid { font-size: clamp(36px, 10.4vw, 48px); line-height: 1.06; }
+  .copy > .ink.one { font-size: min(9.2vw, 40px); white-space: nowrap; }
+  .copy > .num { font: 800 min(38vw, 168px)/.9 "Plus Jakarta Sans"; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin: 6px 0 4px -.04em; } .copy > .num.wide { font-size: min(29vw, 130px); }
+  .mark { display: block; width: 76px; height: 76px; border-radius: 20px; background: var(--snow); position: relative; margin-bottom: 14px; } .mark::after { content: ""; position: absolute; inset: 16px; background: var(--night); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+  [data-look~=cards] .copy { bottom: 0; }
+  .stack { list-style: none; padding: 0; margin: 18px 0 0; } .stack li { height: 160px; margin-top: -102px; border-radius: 22px; padding: 14px 20px; display: flex; align-items: center; gap: 12px; align-items: flex-start; box-shadow: 0 -6px 18px rgb(15 13 23 / .28); font: 600 18px/30px "DM Sans"; animation: deal .7s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(.35s + var(--i) * .11s); }
+  .stack li:first-child { margin-top: 0; } .stack li:last-child { height: 112px; border-radius: 22px 22px 0 0; } .stack i { width: 26px; height: 26px; margin-top: 2px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; } .stack b { margin-left: auto; font: 600 26px/30px "Plus Jakarta Sans"; letter-spacing: -.03em; }
+  @keyframes deal { from { transform: translateY(260px); } }
+  @media (prefers-reduced-motion: reduce) { .stack li { animation: none; } }
+  [data-look~=summary] .veil { opacity: 1; background: var(--night); } [data-look~=summary] #ink { z-index: 2; } [data-look~=summary] nav { opacity: 0; }
+  [data-look~=summary] .copy { inset: 84px 20px 14px; display: flex; flex-direction: column; } .moving[data-look~=summary] .veil { opacity: 1; }
+  [data-look~=summary] .copy > ul { animation: none; }
+  [data-look~=summary] h1 { font: 800 clamp(22px, 6.5vw, 28px)/1.15 "Plus Jakarta Sans"; letter-spacing: -.015em; text-wrap: balance; }
+  .bento { list-style: none; padding: 0; margin: 14px 0 0; flex: 1; min-height: 0; display: grid; gap: 8px; grid-template-columns: repeat(6, 1fr); grid-template-rows: 1.45fr 1fr 1fr 52px; } .bento.one { grid-template-rows: 1.3fr 1fr; }
+  .bento li { border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; overflow: hidden; background: #221d38; animation: in .6s cubic-bezier(.16,1,.3,1) both; } .bento li:nth-child(2) { animation-delay: .06s } .bento li:nth-child(3) { animation-delay: .12s } .bento li:nth-child(4) { animation-delay: .18s } .bento li:nth-child(5) { animation-delay: .24s } .bento li:nth-child(6) { animation-delay: .3s } .bento li:nth-child(n+7) { animation-delay: .36s }
+  .bento b { font: 600 clamp(24px, 7.6vw, 34px)/1 "Plus Jakarta Sans"; letter-spacing: -.04em; } .bento span { font-size: 13px; line-height: 1.25; margin-top: 4px; }
+  .bento .num { color: transparent; font: 800 clamp(50px, 16.5vw, 72px)/.95 "Plus Jakarta Sans"; letter-spacing: -.02em; align-self: flex-start; }
+  .bento .t-a { grid-column: span 4; background: var(--purple) var(--p, none) center / cover; } .bento .t-b { grid-column: span 2; background: #37304f; } .bento .t-a span, .bento .t-b span { font-size: 15px; }
+  /* Their figures are measured for the dots, so these two fade in place. */
+  .bento .t-a, .bento .t-b { animation-name: fade; } @keyframes fade { from { opacity: 0; } }
+  .bento .t-a .num { font-size: clamp(56px, 19vw, 82px); }
+  .bento .t-c { grid-column: span 2; background: var(--snow); color: var(--night); } .bento .t-d { grid-column: span 2; background: #b9aeff; color: var(--night); } .bento .t-e { grid-column: span 2; }
+  .bento .t-first { grid-column: span 4; background: linear-gradient(rgb(15 13 23 / .55), rgb(15 13 23 / .86)), var(--p) 40% 30% / cover; } .bento .t-first span { font-size: 12px; white-space: nowrap; } .bento .t-first b { white-space: nowrap; font-size: clamp(15px, 4.8vw, 22px); margin-top: 3px; } .bento .t-f { grid-column: span 2; background: var(--purple); }
+  .bento .t-tools { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 18px; padding: 0 16px; min-height: 48px; } .t-tools span { margin: 0 auto 0 0; font-size: 15px; } .t-tools i { width: 24px; height: 24px; background: var(--snow); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+  .bento.one .t-a, .bento.one .t-b { grid-column: span 3; }
+  [data-look~=summary] .actions { margin-top: 12px; justify-content: space-between; } .actions a.btn { text-align: center; text-decoration: none; }
+  @media (max-height: 700px) { .bento li { padding: 8px 12px; } .bento b:not(.num) { font-size: 25px; } .bento .t-first b { font-size: 17px; } }
+  @media (max-height: 599px) { [data-look~=summary] h1.ink { color: inherit; } [data-look~=summary] .copy { overflow-y: auto; pointer-events: auto; } [data-look~=summary] #ink { display: none; } .bento { flex: none; grid-auto-rows: auto; grid-template-rows: none; } .bento .num { color: inherit; } }
+  @media (prefers-reduced-motion: reduce) { .bento li { animation: none; } }
+  /* Sign-in screens, over the first photo of the story. */
+  [data-look~=gate] nav { opacity: 0; }
+  [data-look~=gate] .veil { opacity: 1; background: linear-gradient(rgb(15 13 23 / .6), transparent 18%, transparent 28%, rgb(15 13 23 / .9) 52%, rgb(15 13 23 / .97)); }
+  [data-look~=form] .veil { background: rgb(15 13 23 / .9); } [data-look~=form] .copy { top: 100px; bottom: auto; }
+  .gate-do { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; } .gate-do * { pointer-events: auto; }
+  .gate-do .btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 16px 22px; font-size: 17px; text-decoration: none; }
+  .btn.snow { background: var(--snow); color: var(--night); }
+  .field { width: 100%; height: 58px; border-radius: 18px; border: 1.5px solid rgb(245 244 248 / .38); background: rgb(245 244 248 / .07); color: var(--snow); font: 500 18px "DM Sans"; padding: 0 18px; outline: none; }
+  .field::placeholder { color: rgb(245 244 248 / .45); } .field:focus { border-color: var(--snow); background: rgb(245 244 248 / .1); }
+  .field.code { font: 700 30px "Plus Jakarta Sans"; letter-spacing: .42em; text-align: center; padding-left: .42em; height: 68px; font-variant-numeric: tabular-nums; }
+  .gate-do .row { display: flex; justify-content: space-between; }
+  .fine { font-size: 14px; line-height: 1.45; margin-top: 16px; color: rgb(245 244 248 / .72); }
+  .who { font-size: 15px; color: rgb(245 244 248 / .72); overflow-wrap: anywhere; }
+  .wait { display: flex; gap: 8px; margin-top: 22px; } .wait i { width: 10px; height: 10px; border-radius: 50%; background: var(--soft); animation: wait 1s ease-in-out infinite; } .wait i:nth-child(2) { animation-delay: .15s; } .wait i:nth-child(3) { animation-delay: .3s; }
+  @keyframes wait { 0%, 100% { transform: scale(.5); opacity: .4; } 50% { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .wait i { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas><div class="veil"></div><canvas id="ink" aria-hidden="true"></canvas>
+<nav id="nav" aria-hidden="true"></nav>
+<header><img id="lockup" alt="Ai Labs"><button id="sound" class="sound" type="button" aria-pressed="false" aria-label="Sonido"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="no" d="M16 9.5l5 5M21 9.5l-5 5"/><path class="yes" d="M15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11"/></svg></button></header>
+<main class="copy" id="copy" aria-live="polite"></main>
+<dialog id="share" aria-labelledby="shareTitle">
+  <div class="top"><h2 id="shareTitle">Compartí tu recorrido</h2><button id="shareClose" class="x" type="button" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button></div>
+  <div class="piece">
+    <img id="shareImage" alt="Tu imagen para compartir" hidden>
+    <video id="shareVideo" aria-label="Tu video para compartir" muted loop playsinline hidden></video>
+    <div id="shareWait"><span id="sharePct"></span><progress id="shareBar" max="1" value="0" aria-label="Avance del video"></progress></div>
+  </div>
+  <p id="shareNote" role="status"></p>
+  <div class="do"><button id="shareSend" class="btn" type="button" hidden>Compartir</button><a id="shareGet" class="btn" hidden></a><a id="sharePic" class="link" hidden>Descargar imagen</a></div>
+</dialog>
+<script src="media.js"></script>
+<script src="mp4-muxer.js"></script>
+<script>
+// The page around this frame (/recap) hands over the signed-in person's figures; until then the
+// story waits behind the way in, on its first photo, with nothing personal on it.
+const DATA = window.parent !== window && window.parent.__recapData ? window.parent.__recapData : { name: "", attended: 1, after: 0, first: ["", "", 0], met: 0, close: 0, top: 100, months: 0, tools: [], credits: { total: 0, lines: [] } };
+const ONE = DATA.attended === 1;
+
+const usd = (n) => "$" + new Intl.NumberFormat("es-SV").format(n);
+const Sound = {
+  ctx: null, on: false, master: null, pad: null,
+  start() {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0; this.master.connect(this.ctx.destination);
+      // A slow pad: two detuned sines through a soft filter.
+      const f = this.ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900; f.connect(this.master);
+      const g = this.ctx.createGain(); g.gain.value = 0.05; g.connect(f);
+      [110, 164.81, 220.5].forEach((hz) => { const o = this.ctx.createOscillator(); o.type = "sine"; o.frequency.value = hz; o.connect(g); o.start(); });
+      const lfo = this.ctx.createOscillator(); lfo.frequency.value = 0.08; const lg = this.ctx.createGain(); lg.gain.value = 300; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+    }
+    this.ctx.resume(); this.on = true;
+    this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.master.gain.linearRampToValueAtTime(0.9, this.ctx.currentTime + 1.2);
+  },
+  stop() { if (!this.ctx) return; this.on = false; this.master.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.4); },
+  pluck(step = 0, vol = 0.06) {
+    if (!this.on) return;
+    const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+    const hz = 440 * Math.pow(2, scale[step % scale.length] / 12);
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = "triangle"; o.frequency.value = hz; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1);
+  },
+  whoosh() {
+    if (!this.on) return;
+    const t = this.ctx.currentTime, len = 0.9, buf = this.ctx.createBuffer(1, this.ctx.sampleRate * len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2400, t + len * 0.6);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t);
+  },
+};
+
+</script>
+<script src="deck.js"></script>
+</body>
+</html>

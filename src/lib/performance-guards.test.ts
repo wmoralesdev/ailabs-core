@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync, statSync } from "node:fs"
+import { execSync } from "node:child_process"
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
@@ -33,23 +34,49 @@ describe("performance guards", () => {
     expect(pkg.dependencies.three).toBeUndefined()
   })
 
-  it("ships a static services site: no auth, database or payment client", () => {
+  it("keeps auth and the database scoped to /recap: no payment client", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
       dependencies: Record<string, string>
       devDependencies: Record<string, string>
       scripts: Record<string, string>
     }
     const names = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
-    expect(names.filter((name) => /clerk|prisma|neon|^pg$/.test(name))).toEqual(
-      []
-    )
+    // Clerk and Neon back the signed-in /recap only; the rest of the site
+    // persists nothing. No ORM, other driver or payment client may come back.
+    expect(
+      names.filter((name) => /prisma|^pg$|^postgres$|wompi/.test(name))
+    ).toEqual([])
+    expect(names.filter((name) => /neon/.test(name))).toEqual([
+      "@neondatabase/serverless",
+    ])
     expect(pkg.scripts.build).toBe("vite build")
     expect(pkg.scripts.postinstall).toBeUndefined()
+    // ClerkProvider must stay out of the root document so public pages do
+    // not ship clerk-js; it wraps only the recap routes.
     const root = readFileSync("src/routes/__root.tsx", "utf8")
     expect(root).not.toContain("ClerkProvider")
     expect(root).not.toContain("Toaster")
     const start = readFileSync("src/start.ts", "utf8")
-    expect(start).not.toMatch(/clerk/i)
+    expect(start).toContain("clerkMiddleware()")
+    // The recap reads Neon at request time; community emails never ship in
+    // the repository or the bundle.
+    expect(existsSync("src/server/data/recap.json")).toBe(false)
+    const gitignore = readFileSync(".gitignore", "utf8")
+    expect(gitignore).toContain(".recap/")
+    const neonUsers = execSync(
+      "git grep -l --untracked @neondatabase/serverless -- src ':!*.test.ts'",
+      { encoding: "utf8" }
+    )
+      .trim()
+      .split("\n")
+    expect(neonUsers).toEqual(["src/server/recap.ts"])
+    // /recap is behind a feature flag on both locales.
+    for (const route of [
+      "src/routes/_site/recap.tsx",
+      "src/routes/en/recap.tsx",
+    ]) {
+      expect(readFileSync(route, "utf8")).toContain("isRecapEnabled()")
+    }
   })
 
   it("prints the ambassador marks and the offer cells without images", () => {

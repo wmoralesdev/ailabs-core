@@ -1,3 +1,4 @@
+import { clerkMiddleware } from "@clerk/tanstack-react-start/server"
 import {
   createCsrfMiddleware,
   createMiddleware,
@@ -27,9 +28,21 @@ const searchAliasMiddleware = createMiddleware().server(
   }
 )
 
+// Clerk only backs /recap. Without keys the middleware stays off so the
+// public site keeps working with no environment at all.
+const env = typeof process !== "undefined" ? process.env : {}
+const hasClerkKeys = Boolean(
+  env.CLERK_SECRET_KEY &&
+  (env.CLERK_PUBLISHABLE_KEY || env.VITE_CLERK_PUBLISHABLE_KEY)
+)
+
 export const startInstance = createStart(() => {
   return {
     // Browser server functions require same-origin requests.
-    requestMiddleware: [searchAliasMiddleware, csrfMiddleware],
+    requestMiddleware: [
+      ...(hasClerkKeys ? [clerkMiddleware()] : []),
+      searchAliasMiddleware,
+      csrfMiddleware,
+    ],
   }
 })

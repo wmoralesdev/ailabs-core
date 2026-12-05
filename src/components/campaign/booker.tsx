@@ -734,7 +734,7 @@ function TimesPanel({
             aria-label={dayName}
             className={cn(
               // The inset keeps focus rings clear of the scroll edge.
-              "-m-1 grid grid-cols-3 content-start gap-2 p-1 [scrollbar-width:none] sm:grid-cols-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:overscroll-contain",
+              "-m-1 grid [scrollbar-width:none] grid-cols-3 content-start gap-2 p-1 sm:grid-cols-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:overscroll-contain",
               more &&
                 "md:[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]"
             )}
