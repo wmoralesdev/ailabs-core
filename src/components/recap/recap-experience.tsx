@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { PointerEvent, ReactNode } from "react"
+import type { CSSProperties, PointerEvent, ReactNode } from "react"
 import { Show, SignInButton, useUser } from "@clerk/tanstack-react-start"
 import { Link } from "@tanstack/react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -12,7 +12,11 @@ import type { RecapContent } from "@/content/types"
 import { localizedPath } from "@/lib/locale-path"
 import { cn } from "@/lib/utils"
 import { getMyRecap, getRecapPreview } from "@/server/recap"
-import type { MyRecap, RecapResult } from "@/server/recap"
+import type { MyRecap, RecapResult, RecapTool } from "@/server/recap"
+
+import { AssemblingLogo } from "./assembling-logo"
+import { LiveDots, pulseFrom } from "./live-dots"
+import { YearDots } from "./year-dots"
 
 if (typeof window !== "undefined") gsap.registerPlugin(useGSAP)
 
@@ -89,18 +93,16 @@ const FOCUS: Partial<Record<string, string>> = {
   "/carousel/19.webp": "50% 35%",
 }
 
-type Tone = "purple" | "print" | "night" | "snow"
+type Tone = "purple" | "night" | "snow"
 
 const toneClass: Record<Tone, string> = {
   purple: "bg-purple text-snow",
-  print: "bg-print text-graphite",
   night: "bg-night text-snow",
-  snow: "bg-snow text-graphite",
+  snow: "bg-snow text-[color:var(--brand-graphite)]",
 }
 
 const toneFill: Record<Tone, string> = {
   purple: "var(--brand-purple)",
-  print: "var(--color-print)",
   night: "var(--brand-night)",
   snow: "var(--brand-white)",
 }
@@ -153,10 +155,32 @@ function creditRows(pools: MyRecap["stats"]["pools"]) {
   return rows.filter((r) => r.claimed > 0).sort((a, b) => b.claimed - a.claimed)
 }
 
+const TOOL_NAMES: Record<RecapTool, string> = {
+  cursor: "Cursor",
+  codex: "Codex",
+  openai: "OpenAI",
+  spacexai: "Grok",
+  elevenlabs: "ElevenLabs",
+  notion: "Notion",
+  claude: "Claude",
+}
+
+/** The colour of the misregistered copy behind a giant number. */
+const toneGhost: Record<Tone, string> = {
+  purple: "var(--brand-night)",
+  night: "var(--brand-purple)",
+  snow: "var(--brand-purple)",
+}
+
 const intlLocale = (locale: Locale) => (locale === "es" ? "es-SV" : "en-US")
 
 function fill(template: string, values: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "")
+  const out = template.replace(
+    /\{(\w+)\}/g,
+    (_, key: string) => values[key] ?? ""
+  )
+  // A month name can open the sentence ("julio de 2026 fue tu mes").
+  return out.charAt(0).toUpperCase() + out.slice(1)
 }
 
 /** Splits a template around one token so the value can be set large. */
@@ -206,9 +230,22 @@ function Words({ text }: { text: string }) {
 }
 
 /** A number the timeline runs up from zero. Renders the final value first. */
-function Num({ value, locale }: { value: number; locale: Locale }) {
+function Num({
+  value,
+  locale,
+  duration,
+}: {
+  value: number
+  locale: Locale
+  /** Seconds to run up; defaults to the deck's count. */
+  duration?: number
+}) {
   return (
-    <span data-num={value} data-locale={intlLocale(locale)}>
+    <span
+      data-num={value}
+      data-locale={intlLocale(locale)}
+      data-duration={duration}
+    >
       {new Intl.NumberFormat(intlLocale(locale)).format(value)}
     </span>
   )
@@ -219,6 +256,8 @@ type Story = {
   photo: string
   /** Photo fills the frame and the plate floats over it. */
   overlay?: boolean
+  /** Extra seconds for stories with more to watch. */
+  hold?: number
   tone: Tone
   /** First beat: a question alone on a drenched field. */
   tease?: { text: string; tone: Tone }
@@ -310,7 +349,7 @@ function Stage({
   children: ReactNode
 }) {
   return (
-    <div className="fixed inset-0 flex items-center justify-center overflow-hidden bg-night">
+    <div className="fixed inset-0 flex items-center justify-center overflow-hidden bg-night text-snow">
       <img
         key={backdrop}
         src={backdrop}
@@ -318,7 +357,7 @@ function Stage({
         aria-hidden
         className="pointer-events-none absolute inset-0 hidden h-full w-full scale-110 object-cover opacity-35 blur-3xl sm:block"
       />
-      <div className="@container relative h-dvh w-full overflow-hidden bg-night sm:aspect-[9/16] sm:h-[min(calc(100dvh-3rem),880px)] sm:w-auto sm:rounded-[2rem] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/0.7)]">
+      <div className="recap-grain @container relative h-dvh w-full overflow-hidden bg-night sm:aspect-[9/16] sm:h-[min(calc(100dvh-3rem),880px)] sm:w-auto sm:rounded-[2rem] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/0.7)]">
         {children}
       </div>
     </div>
@@ -329,6 +368,7 @@ function Stage({
  * Photo on top, solid plate below. The plate is as tall as its words and
  * overlaps the photo edge; the photo takes whatever is left. With
  * `overlay`, the photo fills the frame and the plate floats over its foot.
+ * Every plate is living paper: a dot field breathes under the words.
  */
 function Composition({
   photo,
@@ -346,30 +386,53 @@ function Composition({
       <div
         className={cn(
           "overflow-hidden",
-          overlay ? "absolute inset-0" : "relative min-h-[30%] flex-1"
+          overlay ? "absolute inset-0" : "relative min-h-[26%] flex-1"
         )}
       >
-        <img
-          data-photo
-          src={photo}
-          alt=""
-          aria-hidden
-          className="h-full w-full object-cover"
-          style={{ objectPosition: FOCUS[photo] ?? "50% 50%" }}
-        />
+        <Parallax>
+          <img
+            data-photo
+            src={photo}
+            alt=""
+            aria-hidden
+            className="h-full w-full object-cover"
+            style={{ objectPosition: FOCUS[photo] ?? "50% 50%" }}
+          />
+        </Parallax>
       </div>
       <div
         data-plate
         className={cn(
-          "z-10 flex flex-col",
+          "z-10 flex flex-col overflow-hidden",
           toneClass[tone],
           overlay
             ? "absolute inset-x-[4cqw] bottom-[4cqw] rounded-[6cqw] px-[6cqw] pt-[6cqw] pb-[7cqw]"
             : "relative -mt-[6cqw] shrink-0 rounded-t-[6cqw] px-[7cqw] pt-[8cqw] pb-[11cqw]"
         )}
+        style={{ "--ghost": toneGhost[tone] } as CSSProperties}
       >
-        {children}
+        <LiveDots opacity={tone === "snow" ? 0.1 : 0.16} />
+        <div className="relative flex flex-col">{children}</div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Leans the photo away from the pointer, a few pixels, so the frame reads as
+ * a window onto the room. It moves a wrapper, never the photo GSAP animates;
+ * `--px` and `--py` are set on the frame by `RecapStories`.
+ */
+function Parallax({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className="h-full w-full transition-transform duration-500 ease-out"
+      style={{
+        transform:
+          "translate3d(calc(var(--px, 0) * -1.6cqw), calc(var(--py, 0) * -1.2cqw), 0) scale(1.06)",
+      }}
+    >
+      {children}
     </div>
   )
 }
@@ -395,10 +458,21 @@ function Title({ text, size }: { text: string; size: string }) {
   )
 }
 
+/**
+ * A number set huge, printed twice: a second ink sits off register behind
+ * it and slides almost into place as the number lands, like a press run.
+ */
 function Giant({ children }: { children: ReactNode }) {
   return (
-    <p className="-ml-[1cqw] overflow-hidden pb-[3cqw] font-display text-[31cqw] leading-[0.8] font-semibold tracking-[-0.06em] tabular-nums">
-      <span data-giant className="inline-block">
+    <p className="relative -ml-[1cqw] overflow-hidden pb-[3cqw] font-display text-[31cqw] leading-[0.8] font-semibold tracking-[-0.06em] tabular-nums">
+      <span
+        data-ghost
+        aria-hidden
+        className="absolute top-0 left-0 inline-block text-[color:var(--ghost)] opacity-70"
+      >
+        {children}
+      </span>
+      <span data-giant className="relative inline-block">
         {children}
       </span>
     </p>
@@ -426,6 +500,7 @@ function buildStories(
   const number = new Intl.NumberFormat(intlLocale(locale))
   const firstName = recap.name?.trim().split(/\s+/)[0]
   const stories: Array<Omit<Story, "photo">> = []
+  const one = s.eventsAttended === 1
 
   stories.push({
     id: "intro",
@@ -447,10 +522,58 @@ function buildStories(
     ),
   })
 
+  // The signature story: the community's year as dots, theirs lit purple.
+  const mineOnTimeline = s.timeline.filter((t) => t.mine).length
+  if (mineOnTimeline > 0) {
+    stories.push({
+      id: "year",
+      tone: "night",
+      hold: 1.5,
+      body: (
+        <>
+          <Lead text={one ? copy.yearTitleOne : copy.yearTitle} />
+          <div data-year className="mt-[5cqw] mb-[4cqw]">
+            <YearDots timeline={s.timeline} locale={locale} />
+          </div>
+          <p className="font-display text-[13cqw] leading-none font-semibold tracking-[-0.05em] tabular-nums">
+            <Num value={s.eventsAttended} locale={locale} duration={1.9} />
+            <span className="text-[6cqw] tracking-tight opacity-60">
+              {fill(around(copy.yearCount, "{n}")[1], {
+                total: number.format(s.communityEvents),
+              })}
+            </span>
+          </p>
+          <Note text={copy.yearNote} />
+          {s.streakMonths >= 3 ? (
+            <Note
+              text={fill(copy.streakNote, {
+                n: number.format(s.streakMonths),
+              })}
+            />
+          ) : null}
+        </>
+      ),
+    })
+  } else {
+    stories.push({
+      id: "events",
+      tone: "night",
+      body: (
+        <>
+          <Lead text={copy.eventsBefore} />
+          <Giant>
+            <Num value={s.eventsAttended} locale={locale} />
+          </Giant>
+          <Lead text={one ? copy.eventsAfterOne : copy.eventsAfter} />
+        </>
+      ),
+    })
+  }
+
   if (s.peopleMet > 0) {
     stories.push({
       id: "met",
-      tone: "print",
+      tone: "snow",
       tease: { text: copy.metTease, tone: "purple" },
       body: (
         <>
@@ -465,29 +588,6 @@ function buildStories(
     })
   }
 
-  stories.push({
-    id: "events",
-    tone: "night",
-    body: (
-      <>
-        <Lead text={copy.eventsBefore} />
-        <Giant>
-          <Num value={s.eventsAttended} locale={locale} />
-        </Giant>
-        <Lead
-          text={s.eventsAttended === 1 ? copy.eventsAfterOne : copy.eventsAfter}
-        />
-        {s.firstEventStart ? (
-          <Note
-            text={fill(copy.eventsNote, {
-              month: monthLabel(s.firstEventStart, locale),
-            })}
-          />
-        ) : null}
-      </>
-    ),
-  })
-
   // A small share would read as a reproach, so it becomes belonging.
   const personal = s.participationPercent >= 10
   const [partBefore, partAfter] = around(copy.participationTitle, "{pct}%")
@@ -495,7 +595,7 @@ function buildStories(
   stories.push({
     id: "place",
     tone: "purple",
-    tease: { text: copy.placeTease, tone: "night" },
+    tease: personal ? { text: copy.placeTease, tone: "night" } : undefined,
     body: personal ? (
       <>
         <Lead text={partBefore.trim()} />
@@ -522,6 +622,36 @@ function buildStories(
     ),
   })
 
+  if (s.topTool) {
+    const tool = TOOL_NAMES[s.topTool.id]
+    stories.push({
+      id: "tool",
+      tone: "night",
+      body: (
+        <>
+          <Lead text={copy.toolBefore} />
+          <div className="mt-[3cqw] flex items-center gap-[5cqw]">
+            <AssemblingLogo
+              name={s.topTool.id}
+              className="w-[24cqw] shrink-0 text-snow"
+            />
+            <Title text={tool} size="text-[15cqw]" />
+          </div>
+          <Note
+            text={
+              s.topTool.events === 1
+                ? fill(copy.toolNoteOne, { tool })
+                : fill(copy.toolNote, {
+                    n: number.format(s.topTool.events),
+                    tool,
+                  })
+            }
+          />
+        </>
+      ),
+    })
+  }
+
   if (s.biggestEvent && s.biggestEvent.attendees > 1) {
     stories.push({
       id: "biggest",
@@ -543,10 +673,11 @@ function buildStories(
     })
   }
 
-  if (s.firstEvent?.start) {
+  // With a single event the first one is the biggest one: say it once.
+  if (s.firstEvent?.start && s.firstEvent.name !== s.biggestEvent?.name) {
     stories.push({
       id: "first",
-      tone: "print",
+      tone: "purple",
       body: (
         <>
           <Title
@@ -630,6 +761,7 @@ function buildStories(
 function countUp(tl: gsap.core.Timeline, root: Element, at: number) {
   root.querySelectorAll<HTMLElement>("[data-num]").forEach((el) => {
     const value = Number(el.dataset.num)
+    const duration = Number(el.dataset.duration) || 1.3
     const format = new Intl.NumberFormat(el.dataset.locale)
     const state = { v: 0 }
     el.textContent = format.format(0)
@@ -637,7 +769,7 @@ function countUp(tl: gsap.core.Timeline, root: Element, at: number) {
       state,
       {
         v: value,
-        duration: 1.3,
+        duration,
         ease: "power3.out",
         onUpdate: () => {
           el.textContent = format.format(Math.round(state.v))
@@ -645,13 +777,14 @@ function countUp(tl: gsap.core.Timeline, root: Element, at: number) {
       },
       at
     )
-    // Phones that can buzz mark the moment the number lands.
+    // The number lands: phones buzz and a wave of ink runs across the paper.
     tl.call(
       () => {
         if ("vibrate" in navigator) navigator.vibrate(12)
+        pulseFrom(el)
       },
       [],
-      at + 1.25
+      at + duration - 0.05
     )
   })
 }
@@ -694,7 +827,90 @@ function entrance(tl: gsap.core.Timeline, root: Element, at: number) {
       at + 0.32
     )
   }
-  countUp(tl, root, at + 0.32)
+  const ghosts = root.querySelectorAll("[data-ghost]")
+  if (ghosts.length) {
+    tl.fromTo(
+      ghosts,
+      { xPercent: 9, yPercent: -12, opacity: 0 },
+      {
+        xPercent: 1.6,
+        yPercent: 1.8,
+        opacity: 0.7,
+        duration: 1.2,
+        ease: "expo.out",
+      },
+      at + 0.4
+    )
+  }
+
+  // The year: rings print in column by column, then theirs fill one by one
+  // while the count runs alongside.
+  const year = root.querySelector("[data-year]")
+  if (year) {
+    const all = year.querySelectorAll("[data-year-dot]")
+    const mine = year.querySelectorAll("[data-mine]")
+    tl.fromTo(
+      all,
+      { scale: 0, transformOrigin: "50% 50%" },
+      {
+        scale: 1,
+        duration: 0.4,
+        ease: "back.out(2.5)",
+        stagger: { each: 0.012 },
+      },
+      at + 0.3
+    )
+    const fillAt = at + 0.3 + all.length * 0.012
+    if (mine.length) {
+      tl.fromTo(
+        mine,
+        { scale: 0, transformOrigin: "50% 50%" },
+        {
+          scale: 1,
+          duration: 0.45,
+          ease: "back.out(4)",
+          stagger: { each: Math.min(0.09, 1.8 / mine.length) },
+        },
+        fillAt
+      )
+      // Every fifth dot printed sends a small wave from where it lands.
+      mine.forEach((dot, i) => {
+        if (i % 5 !== 4) return
+        tl.call(
+          () => pulseFrom(dot),
+          [],
+          fillAt + i * Math.min(0.09, 1.8 / mine.length)
+        )
+      })
+    }
+    countUp(tl, root, fillAt)
+  } else {
+    countUp(tl, root, at + 0.32)
+  }
+
+  // A tool's mark: scattered dots settle into it.
+  const assemble = root.querySelectorAll("[data-assemble]")
+  if (assemble.length) {
+    tl.fromTo(
+      assemble,
+      {
+        x: () => gsap.utils.random(-14, 14),
+        y: () => gsap.utils.random(-18, 18),
+        scale: 0,
+        transformOrigin: "50% 50%",
+      },
+      {
+        x: 0,
+        y: 0,
+        scale: 1,
+        duration: 1.6,
+        ease: "expo.out",
+        stagger: { each: 0.006, from: "random" },
+      },
+      at + 0.1
+    )
+  }
+
   tl.fromTo(
     fades,
     { opacity: 0, y: 14 },
@@ -742,7 +958,7 @@ function RecapStories({
   const toneAt = useCallback(
     (i: number): Tone => {
       const story = stories[i] as Story | undefined
-      return story ? (story.tease?.tone ?? story.tone) : "print"
+      return story ? (story.tease?.tone ?? story.tone) : "night"
     },
     [stories]
   )
@@ -816,7 +1032,10 @@ function RecapStories({
       entrance(tl, scene, revealAt)
 
       if (bar && index < stories.length) {
-        const duration = Math.max(tl.duration(), revealAt + STORY_S)
+        const duration = Math.max(
+          tl.duration(),
+          revealAt + STORY_S + (story?.hold ?? 0)
+        )
         tl.fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration, ease: "none" }, 0)
       } else if (bar) {
         gsap.set(bar, { scaleX: 1 })
@@ -923,6 +1142,21 @@ function RecapStories({
   const story = stories[index] as Story | undefined
   const backdrop = story?.photo ?? sharePhoto
 
+  // Photos lean away from the pointer: the frame carries `--px`/`--py`.
+  useEffect(() => {
+    const root = frame.current
+    if (!root || reduced) return
+    const onMove = (event: globalThis.PointerEvent) => {
+      const rect = root.getBoundingClientRect()
+      const x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+      const y = ((event.clientY - rect.top) / rect.height) * 2 - 1
+      root.style.setProperty("--px", String(Math.max(-1, Math.min(1, x))))
+      root.style.setProperty("--py", String(Math.max(-1, Math.min(1, y))))
+    }
+    window.addEventListener("pointermove", onMove, { passive: true })
+    return () => window.removeEventListener("pointermove", onMove)
+  }, [reduced])
+
   const dots = useMemo(() => {
     const out: Array<{ x: number; y: number }> = []
     for (let row = 0; row < WIPE.rows; row++) {
@@ -961,11 +1195,12 @@ function RecapStories({
                   data-tease
                   aria-hidden
                   className={cn(
-                    "absolute inset-0 z-20 flex items-center px-[8cqw]",
+                    "absolute inset-0 z-20 flex items-center overflow-hidden px-[8cqw]",
                     toneClass[story.tease.tone]
                   )}
                 >
-                  <p className="font-display text-[11.5cqw] leading-[0.98] font-semibold tracking-[-0.04em] text-balance">
+                  <LiveDots opacity={0.2} pitch={4.5} />
+                  <p className="relative font-display text-[11.5cqw] leading-[0.98] font-semibold tracking-[-0.04em] text-balance">
                     {story.tease.text
                       .split(/\s+/)
                       .filter(Boolean)
@@ -1034,16 +1269,16 @@ function RecapStories({
           </div>
         )}
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-50 bg-gradient-to-b from-night/60 to-transparent px-[4cqw] pt-[4cqw] pb-[8cqw]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-50 bg-gradient-to-b from-night/60 to-transparent px-[4cqw] pt-[4cqw] pb-[8cqw] text-snow">
           <div className="flex gap-[1.2cqw]" aria-hidden>
             {Array.from({ length: total }, (_, i) => (
               <span
                 key={i}
-                className="h-[0.8cqw] min-h-[3px] flex-1 overflow-hidden rounded-full bg-snow/30"
+                className="h-[0.8cqw] min-h-[3px] flex-1 overflow-hidden rounded-full bg-current/25"
               >
                 <span
                   data-bar={i}
-                  className="block h-full origin-left rounded-full bg-snow"
+                  className="block h-full origin-left rounded-full bg-current"
                   style={{
                     transform: `scaleX(${i < index ? 1 : 0})`,
                   }}
@@ -1052,10 +1287,17 @@ function RecapStories({
             ))}
           </div>
           <div className="mt-[3cqw] flex items-center justify-between">
-            <img
-              src="/brand/ailabs-light.svg"
-              alt="Ai Labs"
-              className="h-[5cqw] w-auto"
+            {/* One ink, the bar's colour: the two-tone lockup would lose its
+                purple "Ai" on the purple sheets. */}
+            <span
+              role="img"
+              aria-label="Ai Labs"
+              className="block aspect-[1284/324] h-[5cqw] bg-current"
+              style={{
+                mask: "url(/brand/ailabs-light.svg) center / contain no-repeat",
+                WebkitMask:
+                  "url(/brand/ailabs-light.svg) center / contain no-repeat",
+              }}
             />
             <div className="flex items-center gap-[2cqw]">
               <span className="sr-only">
@@ -1070,7 +1312,7 @@ function RecapStories({
                   onClick={() => setPaused((p) => !p)}
                   aria-label={paused ? copy.play : copy.pause}
                   aria-pressed={paused}
-                  className="pointer-events-auto grid size-11 place-items-center rounded-full text-snow transition-colors hover:bg-snow/15"
+                  className="pointer-events-auto grid size-11 place-items-center rounded-full transition-colors hover:bg-current/15"
                 >
                   <HugeiconsIcon
                     icon={paused ? PlayIcon : PauseIcon}
@@ -1087,6 +1329,11 @@ function RecapStories({
   )
 }
 
+/**
+ * The last sheet, a poster made to be posted: a real photo melting into
+ * night, the name, one giant number printed off register, the rest in one
+ * line, the year as a strip of dots and where it comes from.
+ */
 function ShareCard({
   photo,
   recap,
@@ -1101,66 +1348,90 @@ function ShareCard({
   onReplay: () => void
 }) {
   const s = recap.stats
-  const cells: Array<{ value: number; suffix?: string; label: string }> = [
-    { value: s.eventsAttended, label: copy.shareEvents },
-    { value: s.peopleMet, label: copy.sharePeople },
-  ]
-  if (s.participationPercent > 0) {
-    cells.push({
-      value: s.participationPercent,
-      suffix: "%",
-      label: copy.shareParticipation,
-    })
+  const number = new Intl.NumberFormat(intlLocale(locale))
+  const extras = [`${number.format(s.peopleMet)} ${copy.sharePeople}`]
+  // Same rule as the stories: a small share is left out, never shown.
+  if (s.participationPercent >= 10) {
+    extras.push(
+      `${number.format(s.participationPercent)}% ${copy.shareParticipation}`
+    )
   }
   if (s.creditsClaimed > 0) {
-    cells.push({ value: s.creditsClaimed, label: copy.shareCredits })
+    extras.push(`${number.format(s.creditsClaimed)} ${copy.shareCredits}`)
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col bg-print text-graphite">
-      <div className="relative min-h-[24%] flex-1 overflow-hidden">
-        <img
-          data-photo
-          src={photo}
-          alt=""
-          aria-hidden
-          className="h-full w-full object-cover"
-          style={{ objectPosition: FOCUS[photo] ?? "50% 50%" }}
-        />
+    <div
+      className="absolute inset-0 flex flex-col bg-night text-snow"
+      style={{ "--ghost": "var(--brand-purple)" } as CSSProperties}
+    >
+      <div className="relative min-h-[18%] flex-1 overflow-hidden">
+        <Parallax>
+          <img
+            data-photo
+            src={photo}
+            alt=""
+            aria-hidden
+            className="h-full w-full object-cover"
+            style={{ objectPosition: FOCUS[photo] ?? "50% 50%" }}
+          />
+        </Parallax>
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-night to-transparent" />
       </div>
       <div
         data-plate
-        className="relative z-10 -mt-[6cqw] flex shrink-0 flex-col rounded-t-[6cqw] bg-print px-[7cqw] pt-[8cqw] pb-[7cqw]"
+        className="relative z-10 -mt-[10cqw] flex shrink-0 flex-col overflow-hidden px-[7cqw] pb-[6cqw]"
       >
-        <p className="font-display text-[5cqw] leading-tight font-semibold tracking-tight">
-          <Words text={copy.shareTitle} />
-        </p>
-        {recap.name ? (
-          <div className="mt-[1cqw]">
-            <Title text={recap.name} size="text-[10cqw]" />
-          </div>
-        ) : null}
-        <dl className="mt-[6cqw] grid grid-cols-2 gap-x-[5cqw] gap-y-[5cqw]">
-          {cells.map((cell) => (
-            <div
-              key={cell.label}
-              data-row
-              className="border-t border-graphite/20 pt-[2cqw]"
-            >
-              <dt className="sr-only">{cell.label}</dt>
-              <dd className="font-display text-[13cqw] leading-none font-semibold tracking-[-0.05em] tabular-nums">
-                <Num value={cell.value} locale={locale} />
-                {cell.suffix}
-              </dd>
-              <dd className="mt-[1cqw] text-[3.6cqw] leading-snug opacity-85">
-                {cell.label}
-              </dd>
+        <LiveDots opacity={0.14} />
+        <div className="relative flex flex-col">
+          <p className="font-display text-[4.4cqw] leading-tight font-semibold tracking-tight text-snow/75">
+            <Words text={copy.shareTitle} />
+          </p>
+          {recap.name ? (
+            <div className="mt-[1cqw]">
+              <Title text={recap.name} size="text-[9cqw]" />
             </div>
-          ))}
-        </dl>
-        <div data-fade className="mt-[7cqw] flex flex-col gap-[3cqw]">
-          <p className="text-[3.4cqw] opacity-85">{copy.shareHint}</p>
-          <div className="flex flex-wrap items-center gap-x-[5cqw] gap-y-[2cqw]">
+          ) : null}
+          <div className="mt-[2cqw] flex items-end gap-[3cqw]">
+            <Giant>
+              <Num value={s.eventsAttended} locale={locale} />
+            </Giant>
+            <p className="pb-[5cqw] font-display text-[6cqw] leading-none font-semibold tracking-tight">
+              {s.eventsAttended === 1 ? copy.shareEventsOne : copy.shareEvents}
+            </p>
+          </div>
+          <ul className="flex flex-col gap-[1.2cqw] text-[3.6cqw] leading-snug text-snow/85">
+            {extras.map((line) => (
+              <li key={line} data-row className="flex gap-[2cqw]">
+                <span aria-hidden className="text-purple-soft">
+                  ●
+                </span>
+                {line}
+              </li>
+            ))}
+          </ul>
+          {s.timeline.some((t) => t.mine) ? (
+            <div data-year className="mt-[5cqw] h-[14cqw] text-snow">
+              <YearDots timeline={s.timeline} locale={locale} compact />
+            </div>
+          ) : null}
+          <div className="mt-[4cqw] flex items-center justify-between border-t border-snow/15 pt-[3cqw] text-[3.2cqw] text-snow/70">
+            <span
+              role="img"
+              aria-label="Ai Labs"
+              className="block aspect-[1284/324] h-[4.2cqw] bg-current"
+              style={{
+                mask: "url(/brand/ailabs-light.svg) center / contain no-repeat",
+                WebkitMask:
+                  "url(/brand/ailabs-light.svg) center / contain no-repeat",
+              }}
+            />
+            <span>ailabs.sv/recap</span>
+          </div>
+          <div
+            data-fade
+            className="mt-[5cqw] flex flex-wrap items-center gap-x-[5cqw] gap-y-[2cqw]"
+          >
             <Link
               to={localizedPath(locale, "/events") as never}
               className="btn"
@@ -1170,7 +1441,7 @@ function ShareCard({
             <button
               type="button"
               onClick={onReplay}
-              className="text-[3.8cqw] font-semibold underline decoration-graphite/30 underline-offset-4 hover:decoration-graphite"
+              className="text-[3.8cqw] font-semibold underline decoration-snow/30 underline-offset-4 hover:decoration-snow"
             >
               {copy.replayCta}
             </button>

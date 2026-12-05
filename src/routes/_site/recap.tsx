@@ -3,9 +3,9 @@ import { shadcn } from "@clerk/ui/themes"
 import { createFileRoute, notFound } from "@tanstack/react-router"
 
 import {
-  RecapExperience,
-  RecapPreview,
-} from "@/components/recap/recap-experience"
+  RecapJourneyPreview,
+  RecapJourneySignedIn,
+} from "@/components/recap/recap-journey"
 import { isRecapEnabled } from "@/lib/recap-flag"
 import { brandedTitle, buildPageMeta } from "@/lib/seo"
 
@@ -35,10 +35,10 @@ const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as
   string | undefined
 
 function RecapPage() {
-  const { locale, content } = Route.useRouteContext()
+  const { content } = Route.useRouteContext()
   if (!publishableKey) {
     if (import.meta.env.DEV) {
-      return <RecapPreview locale={locale} copy={content.recap} />
+      return <RecapJourneyPreview />
     }
     return (
       <div className="flex min-h-dvh items-center justify-center bg-night px-6 text-snow">
@@ -53,7 +53,7 @@ function RecapPage() {
       publishableKey={publishableKey}
       appearance={{ theme: shadcn }}
     >
-      <RecapExperience locale={locale} copy={content.recap} />
+      <RecapJourneySignedIn />
     </ClerkProvider>
   )
 }

@@ -2,10 +2,11 @@
  * Builds the recap dataset from Luma scrapes + Neon dump.
  *
  * Input:
- *   /tmp/luma-account1.json, /tmp/luma-account2.json  (browser scrape)
- *   /tmp/neon-dump.json                                 (scripts/dump-neon.mts)
+ *   .recap/luma.json, .recap/luma-walter.json  (browser scrape)
+ *   .recap/neon-dump.json                      (scripts/dump-neon.mts)
  *
- * Output: /tmp/recap-dataset.json
+ * Output: .recap/recap.json. Everything here holds emails, so it all stays
+ * in the gitignored `.recap/`.
  *
  * Canonical event = Luma event api_id when a DB Event maps to one;
  * otherwise a synthetic `db:<Event.id>`.
@@ -46,12 +47,10 @@ type Neon = {
   promoCodes: Array<Record<string, any>>
 }
 
-const lumaFiles = [
-  "/tmp/luma-account1.json",
-  "/tmp/luma-account2.json",
-  "/tmp/luma-events-extra.json",
-].filter(existsSync)
-const neon: Neon = JSON.parse(readFileSync("/tmp/neon-dump.json", "utf8"))
+const lumaFiles = [".recap/luma.json", ".recap/luma-walter.json"].filter(
+  existsSync
+)
+const neon: Neon = JSON.parse(readFileSync(".recap/neon-dump.json", "utf8"))
 
 // ---- collect luma events & guests -------------------------------------
 const lumaEvents = new Map<string, LumaEventMeta & { calendar: string }>()
@@ -133,18 +132,20 @@ const DB_EVENT_MAP: Record<string, string | null> = {
   "codex-workshop-ues-2": "evt-0uK2cVtgcpvYxCk", // same physical event, 2nd credit batch
   "devday-exchange-ss": "evt-FMtRD1aVMzGSzu4",
   "devday-exchange-ss-reserva": "evt-FMtRD1aVMzGSzu4", // reserve batch, same event
-  "cowork-2026-10-30": "PENDING",
-  "credits-replacement": null, // not an event; keep so its credit claims still count
-  "devin-cowork": "PENDING",
+  "cowork-2026-10-30": "evt-AgmyKqTQ3Ge5KFG",
+  "credits-replacement": null, // not an event: see CREDIT_ONLY_SLUGS
+  "devin-cowork": "evt-rzpkv4r0ciJSWJW",
   cowork: "evt-bn5TIVzumz2tiyZ",
-  "cowork-2026-11-13": "PENDING",
+  "cowork-2026-11-13": "evt-zpGOGSmpeT2e46y",
   "codex-cowork-2026-07-31": "evt-7p3tlFGDDfX9u8e",
   "cursor-cowork-07-24": "evt-2K6L6aK8GGIWBOy",
   "code-brew-san-salvador": "evt-TnTqUM2UcEr4WaH",
   "astra-commons": "evt-8ixbt5nrqgCSKOI",
-  "ai-builders-after-office": "PENDING",
-  "ai-builders-after-office-sg": "PENDING",
-  "grok-bot-meetup": "evt-CGP5DN4HftwMsv3",
+  // Codex Community Build Meetup of 24 Sep (credits claimed that night)
+  "ai-builders-after-office": "evt-zOqLNDmvxeHF0SA",
+  "ai-builders-after-office-sg": "evt-zOqLNDmvxeHF0SA",
+  // credits for the Guatemala workshop of 2 Oct: 68 of 69 eligible are its guests
+  "grok-bot-meetup": "evt-ONy8WG9KLkPDT0y",
   "grok-bot-workshop": "PENDING", // deletedAt set; maybe same as -meetup?
 }
 
@@ -220,6 +221,82 @@ for (const [id, lm] of lumaEvents) {
   }
 }
 
+// In-person events whose guest list we do not have, only Luma's approved
+// count. They count in the community totals (event count, the year's rings)
+// and never in anyone's own recap. Virtual ambassador AMAs and syncs stay out.
+const COUNT_ONLY_EVENTS: Array<{
+  id: string
+  name: string
+  start: string
+  end: string
+  url: string
+  city: string | null
+  country: string | null
+  attendees: number
+}> = [
+  {
+    id: "evt-AkR9Th1suyxggZQ",
+    name: "San Salvador, El Salvador - Supabase Meetup",
+    start: "2025-11-22T14:00:00.000Z",
+    end: "2025-11-22T18:00:00.000Z",
+    url: "nofajtjk",
+    city: "San Salvador",
+    country: "SV",
+    attendees: 67,
+  },
+  {
+    id: "evt-IN6h6dRqMa7pAWx",
+    name: "Cursor Co-work | Ciudad de Guatemala",
+    start: "2026-04-30T20:00:00.000Z",
+    end: "2026-05-01T00:00:00.000Z",
+    url: "emte6pxr",
+    city: "Ciudad de Guatemala",
+    country: "GT",
+    attendees: 25,
+  },
+  {
+    id: "evt-ZIqBYxdxnOBZePh",
+    name: "Cursor Guatemala: Build Night #1",
+    start: "2026-08-15T01:00:00.000Z",
+    end: "2026-08-15T05:00:00.000Z",
+    url: "6bp6yn90",
+    city: "Ciudad de Guatemala",
+    country: "GT",
+    attendees: 124,
+  },
+  {
+    id: "evt-HGnDNbkbbak6vI3",
+    name: "Cafe Cursor Guatemala",
+    start: "2026-09-04T16:00:00.000Z",
+    end: "2026-09-04T22:00:00.000Z",
+    url: "cursor-sa02",
+    city: "Ciudad de Guatemala",
+    country: "GT",
+    attendees: 85,
+  },
+  {
+    id: "evt-W0PNGc6iyYDR4dQ",
+    name: "Lanzamiento de la comunidad Linux en El Salvador",
+    start: "2026-11-27T22:00:00.000Z",
+    end: "2026-11-28T00:00:00.000Z",
+    url: "ekczejsu",
+    city: "San Salvador",
+    country: "SV",
+    attendees: 51,
+  },
+]
+const countOnly = new Map<string, number>()
+for (const { attendees, ...e } of COUNT_ONLY_EVENTS) {
+  if (events.has(e.id)) continue // a guest list arrived; use that instead
+  countOnly.set(e.id, attendees)
+  events.set(e.id, {
+    ...e,
+    calendar: "count-only",
+    dbEventIds: [],
+    dbNames: [],
+  })
+}
+
 // name fallback for db-only events
 for (const ev of events.values()) {
   if (!ev.name && ev.dbNames.length) ev.name = ev.dbNames[0]
@@ -293,6 +370,15 @@ const dbEventToCanonical = new Map<string, string>()
 for (const ev of events.values()) {
   for (const dbId of ev.dbEventIds) dbEventToCanonical.set(dbId, ev.id)
 }
+// Credit batches that are not events (replacement codes). Their rows keep
+// the credits but are never attendance, so they add no event, room or rank.
+const CREDIT_ONLY_SLUGS = new Set(["credits-replacement"])
+const creditOnly = new Set(
+  neon.events
+    .filter((e) => CREDIT_ONLY_SLUGS.has(e.slug))
+    .map((e) => dbEventToCanonical.get(e.id))
+    .filter((id): id is string => Boolean(id))
+)
 for (const row of neon.eligible) {
   const canon = dbEventToCanonical.get(row.eventId)
   if (!canon) continue
@@ -371,16 +457,25 @@ const out = {
   })),
 }
 
-writeFileSync("/tmp/recap-dataset.json", JSON.stringify(out, null, 1))
-
 // ---- runtime payload -------------------------------------------------------
-// Compact shape consumed by src/server/recap.ts. Status is collapsed to what
-// the recap needs: "attended" (Luma approved or DB-eligible roster),
-// "waitlist" and "other" (declined / pending). Credits keep claimed vs
-// allocated per pool.
+// Compact shape loaded by scripts/recap-load.mts. Approval is not presence:
+// where the door used check-in, an approved guest without it is "other".
+// Where it did not, approval is all there is, so the guest counts but stays
+// unverified (`v` false). Credits keep claimed vs allocated per pool.
+const CHECKIN_MIN_SHARE = 0.25
+const usedCheckIn = new Set(
+  [...lumaGuests].flatMap(([id, guests]) => {
+    const approved = guests.filter((g) => g.s === "approved")
+    const present = approved.filter((g) => g.c).length
+    return approved.length > 0 && present / approved.length >= CHECKIN_MIN_SHARE
+      ? [id]
+      : []
+  })
+)
 type RuntimeEvent = {
   e: string // event id
   s: "attended" | "waitlist" | "other"
+  v: boolean // presence seen: checked in, joined or claimed a code there
   co?: string | null // company from Luma registration questions
   cr: Array<{ p: string; c: number; a: number }>
 }
@@ -388,8 +483,14 @@ const runtimePeople = out.people.map((p) => ({
   email: p.email,
   name: p.name ?? null,
   events: p.events.map((a) => {
-    const s =
-      a.source === "db" || a.lumaStatus === "approved"
+    const v =
+      Boolean(a.checkedInAt) ||
+      Boolean(a.joined) ||
+      a.credits.some((cr) => cr.claimed > 0)
+    const approved = a.source === "db" || a.lumaStatus === "approved"
+    const s = creditOnly.has(a.eventId)
+      ? "other"
+      : v || (approved && !usedCheckIn.has(a.eventId))
         ? "attended"
         : a.lumaStatus === "waitlist"
           ? "waitlist"
@@ -397,6 +498,7 @@ const runtimePeople = out.people.map((p) => ({
     return {
       e: a.eventId,
       s,
+      v,
       ...(a.company ? { co: a.company } : {}),
       cr: a.credits.map((cr) => ({
         p: cr.pool,
@@ -425,15 +527,12 @@ const runtime = {
     city: e.city ?? null,
     country: e.country ?? null,
     url: e.url ?? null,
-    attendees: eventAttendees.get(e.id) ?? 0,
+    attendees: eventAttendees.get(e.id) ?? countOnly.get(e.id) ?? 0,
   })),
   people: runtimePeople,
 }
 
-writeFileSync(
-  ".recap/recap.json",
-  JSON.stringify(runtime, null, 1) + "\n"
-)
+writeFileSync(".recap/recap.json", JSON.stringify(runtime, null, 1) + "\n")
 console.log(JSON.stringify(out.stats, null, 2))
 // sanity: top people
 const ranked = out.people

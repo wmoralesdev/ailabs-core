@@ -555,17 +555,30 @@ export type RecapContent = {
   firstNote: string
   /** {month} {n} */
   busiestNote: string
+  /** The year as dots: every community event, this member's in purple. */
+  yearTitle: string
+  yearTitleOne: string
+  yearNote: string
+  /** {n} {total} */
+  yearCount: string
+  /** {n} */
+  streakNote: string
+  toolBefore: string
+  /** {n} {tool} */
+  toolNote: string
+  /** {tool} */
+  toolNoteOne: string
   creditsBefore: string
   creditsAfterOne: string
   creditsAfter: string
   creditsNote: string
   shareTitle: string
   shareEvents: string
+  shareEventsOne: string
   sharePeople: string
   /** Label under the share of community events this person attended. */
   shareParticipation: string
   shareCredits: string
-  shareHint: string
   eventsCta: string
   replayCta: string
   /** Story controls. {current} {total} */

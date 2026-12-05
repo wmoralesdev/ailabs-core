@@ -20,8 +20,16 @@ const promoCodes = await sql`
   from "PromoCode"`
 
 writeFileSync(
-  "/tmp/neon-dump.json",
+  ".recap/neon-dump.json",
   JSON.stringify({ events, eligible, redemptions, promoCodes })
 )
-console.log("events", events.length, "eligible", eligible.length,
-  "redemptions", redemptions.length, "promoCodes", promoCodes.length)
+console.log(
+  "events",
+  events.length,
+  "eligible",
+  eligible.length,
+  "redemptions",
+  redemptions.length,
+  "promoCodes",
+  promoCodes.length
+)
